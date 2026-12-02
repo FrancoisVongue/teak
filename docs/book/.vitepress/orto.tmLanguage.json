@@ -1,0 +1,81 @@
+{
+  "name": "orto",
+  "scopeName": "source.orto",
+  "fileTypes": ["orto"],
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#char" },
+    { "include": "#number" },
+    { "include": "#keyword-control" },
+    { "include": "#keyword-decl" },
+    { "include": "#keyword-memory" },
+    { "include": "#constant" },
+    { "include": "#builtin-type" },
+    { "include": "#fn-decl" },
+    { "include": "#call" },
+    { "include": "#type-name" },
+    { "include": "#operator" }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.line.double-slash.orto",
+      "match": "//.*$"
+    },
+    "string": {
+      "name": "string.quoted.double.orto",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        { "name": "constant.character.escape.orto", "match": "\\\\(?:[ntr0\\\\\"']|x[0-9a-fA-F]{2}|u\\{[0-9a-fA-F]+\\})" }
+      ]
+    },
+    "char": {
+      "name": "string.quoted.single.orto",
+      "match": "'(?:\\\\.|[^'\\\\])'"
+    },
+    "number": {
+      "name": "constant.numeric.orto",
+      "match": "\\b(?:0x[0-9a-fA-F_]+|0b[01_]+|[0-9][0-9_]*(?:\\.[0-9]+)?)\\b"
+    },
+    "keyword-control": {
+      "name": "keyword.control.orto",
+      "match": "\\b(?:if|else|match|while|for|in|return|break|continue|await|all|yield|defer|tasks|start|spawn|test)\\b"
+    },
+    "keyword-decl": {
+      "name": "keyword.declaration.orto",
+      "match": "\\b(?:fn|let|mut|struct|enum|type|const|use|pub|extern|namespace|managed)\\b"
+    },
+    "keyword-memory": {
+      "name": "keyword.other.memory.orto",
+      "match": "\\b(?:scratch|move|on_exit)\\b"
+    },
+    "constant": {
+      "name": "constant.language.orto",
+      "match": "\\b(?:true|false|None|Some|Ok|Err)\\b"
+    },
+    "builtin-type": {
+      "name": "support.type.builtin.orto",
+      "match": "\\b(?:int|bool|byte|float|i8|i16|i32|i64|i128|u8|u16|u32|u64|u128|f16|f32|f64|f128|Str|View|Option|Result|Task|Stream|Vec|Map|Box|Pool)\\b"
+    },
+    "fn-decl": {
+      "match": "\\b(fn)\\s+([a-z_][A-Za-z0-9_]*)",
+      "captures": {
+        "1": { "name": "keyword.declaration.orto" },
+        "2": { "name": "entity.name.function.orto" }
+      }
+    },
+    "call": {
+      "name": "entity.name.function.call.orto",
+      "match": "\\b[a-z_][A-Za-z0-9_]*(?=\\s*[\\(\\[])"
+    },
+    "type-name": {
+      "name": "entity.name.type.orto",
+      "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
+    },
+    "operator": {
+      "name": "keyword.operator.orto",
+      "match": ":=|->|=>|\\|>|::|\\.\\.|==|!=|<=|>=|&&|\\|\\||[-+*/%<>!&|?=]"
+    }
+  }
+}

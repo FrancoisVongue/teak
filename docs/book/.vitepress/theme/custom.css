@@ -1,0 +1,88 @@
+/* Палитра из system.md: бумага, чернила, зелёный «хорошо», ржавый «плохо». */
+:root {
+  --vp-c-brand-1: #2e7b4f;
+  --vp-c-brand-2: #3a8f5e;
+  --vp-c-brand-3: #2e7b4f;
+  --vp-c-brand-soft: rgba(46, 123, 79, 0.14);
+  --vp-font-family-base: 'Iowan Old Style', 'Palatino Linotype', Palatino,
+    'Book Antiqua', Georgia, serif;
+  --vp-font-family-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas,
+    monospace;
+  --vp-c-bg: #fbfaf7;
+  --vp-c-bg-soft: #f3f2ec;
+  --vp-c-bg-alt: #f3f2ec;
+  --vp-c-text-1: #26312b;
+  --vp-c-text-2: #55635a;
+  --vp-c-divider: #d9ddd5;
+  --vp-code-block-bg: #f4f3ee;
+}
+
+.dark {
+  --vp-c-brand-1: #5fb37f;
+  --vp-c-brand-2: #4fa271;
+  --vp-c-brand-3: #3e8a5e;
+  --vp-c-brand-soft: rgba(95, 179, 127, 0.16);
+  --vp-c-bg: #161a17;
+  --vp-c-bg-soft: #1d221e;
+  --vp-c-bg-alt: #1d221e;
+  --vp-c-text-1: #e6ebe7;
+  --vp-c-text-2: #9fada4;
+  --vp-c-divider: #2c342e;
+  --vp-code-block-bg: #1a1f1b;
+}
+
+.vp-doc {
+  line-height: 1.7;
+}
+
+.vp-doc h1,
+.vp-doc h2 {
+  letter-spacing: -0.01em;
+}
+
+.vp-doc h2 {
+  border-top: 1px solid var(--vp-c-divider);
+  padding-top: 28px;
+}
+
+/* Заголовок блока кода: [работает] / [решено] / [предложение] */
+.vp-doc div[class*='language-'] > span.lang {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.vp-code-group .tabs,
+.vp-doc [class*='language-'] > .lang {
+  font-family: var(--vp-font-family-mono);
+}
+
+/* Диаграммы Mermaid */
+.mermaid {
+  display: flex;
+  justify-content: center;
+  margin: 24px 0;
+  padding: 18px 12px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background: var(--vp-c-bg-soft);
+  overflow-x: auto;
+}
+
+/* Таблицы плотнее, без зебры */
+.vp-doc table {
+  display: table;
+  width: 100%;
+  font-size: 15px;
+}
+.vp-doc tr {
+  background: transparent !important;
+}
+.vp-doc th {
+  background: transparent;
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vp-c-text-2);
+}

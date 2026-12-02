@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>orto — открытые дизайн-вопросы</title>
+<style>
+  :root {
+    --ink: #1a1a1a;
+    --muted: #6b6b6b;
+    --line: #d6d6d6;
+    --bg: #fbfbfa;
+    --code-bg: #f3f3f1;
+    --rec: #1f7a5c;        /* recommended accent */
+    --rec-bg: #eef7f3;
+    --open: #8a6d1f;       /* genuinely open */
+    --open-bg: #f8f3e4;
+    --con: #9a3b3b;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink); background: var(--bg);
+    margin: 0; padding: 0 0 120px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
+  header.top {
+    border-bottom: 2px solid var(--ink);
+    padding: 32px 0 20px; margin-bottom: 8px;
+  }
+  header.top h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.01em; }
+  header.top p { margin: 4px 0; color: var(--muted); max-width: 760px; }
+  code, pre { font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; }
+  pre {
+    background: var(--code-bg); border: 1px solid var(--line);
+    border-radius: 4px; padding: 11px 13px; margin: 0 0 10px;
+    font-size: 12.5px; line-height: 1.5; overflow-x: auto; white-space: pre;
+  }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; margin: 14px 0 0; font-size: 13px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+  .dot { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+  .dot.rec { background: var(--rec); }
+  .dot.open { background: var(--open); }
+
+  nav.toc {
+    margin: 22px 0 6px; padding: 14px 16px;
+    border: 1px solid var(--line); border-radius: 4px; background: #fff;
+  }
+  nav.toc h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  nav.toc ol { margin: 0; padding-left: 22px; columns: 2; column-gap: 32px; }
+  nav.toc li { margin: 3px 0; break-inside: avoid; }
+  nav.toc a { color: var(--ink); text-decoration: none; }
+  nav.toc a:hover { text-decoration: underline; }
+
+  section.q { margin: 40px 0 0; padding-top: 28px; border-top: 1px solid var(--line); }
+  section.q:first-of-type { border-top: none; }
+  .qhead { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .qnum { font-size: 13px; color: var(--muted); font-weight: 600; }
+  section.q h2 { margin: 0; font-size: 20px; letter-spacing: -0.01em; }
+  .badge {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+    padding: 2px 8px; border-radius: 3px; white-space: nowrap;
+  }
+  .badge.crit { background: #2a2a2a; color: #fff; }
+  .badge.open { background: var(--open-bg); color: var(--open); border: 1px solid #e3d3a0; }
+  .badge.lean { background: var(--rec-bg); color: var(--rec); border: 1px solid #bfe0d2; }
+  .prim { margin: 12px 0 4px; }
+  .prim b { font-weight: 700; }
+  .ctx { color: var(--muted); margin: 6px 0 16px; max-width: 860px; }
+  .ctx code { background: var(--code-bg); padding: 0 4px; border-radius: 3px; font-size: 12.5px; }
+
+  .variants { display: flex; gap: 14px; flex-wrap: wrap; align-items: stretch; }
+  .variant {
+    flex: 1 1 300px; min-width: 280px;
+    border: 1px solid var(--line); border-radius: 5px; background: #fff;
+    padding: 12px 13px; display: flex; flex-direction: column;
+  }
+  .variant.rec { border-color: var(--rec); border-width: 1.5px; background: var(--rec-bg); }
+  .variant.rec pre { background: #fff; }
+  .vh { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 9px; }
+  .vh .vname { font-weight: 700; font-size: 13.5px; }
+  .vh .vtag { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 1px 6px; border-radius: 3px; }
+  .vtag.rec { background: var(--rec); color: #fff; }
+  .vtag.now { background: #2a2a2a; color: #fff; }
+  ul.pc { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; }
+  ul.pc li { margin: 3px 0; padding-left: 18px; position: relative; }
+  ul.pc li.p::before { content: "+"; position: absolute; left: 2px; color: var(--rec); font-weight: 700; }
+  ul.pc li.c::before { content: "−"; position: absolute; left: 2px; color: var(--con); font-weight: 700; }
+
+  .opinion { margin: 16px 0 0; padding: 12px 14px; border-left: 3px solid var(--ink); background: #fff; }
+  .opinion b { font-weight: 700; }
+  .opinion.open { border-left-color: var(--open); background: var(--open-bg); }
+
+  .decision {
+    margin: 14px 0 0; padding: 12px 14px;
+    border: 1.5px dashed #b9b9b9; border-radius: 5px; background: #fff;
+  }
+  .decision strong { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 6px; }
+  .decision .answer { min-height: 24px; color: var(--ink); }
+  .decision .answer::before { content: "— "; color: #bbb; }
+
+  .subq { margin: 18px 0 0; }
+  .subq h4 { margin: 0 0 8px; font-size: 14px; }
+  footer { margin-top: 56px; padding-top: 20px; border-top: 2px solid var(--ink); color: var(--muted); font-size: 13px; }
+  kbd { background: #fff; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px; padding: 0 5px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>orto — открытые дизайн-вопросы</h1>
+  <p>Живой документ. Читается сверху вниз. Каждый вопрос — это примитив + варианты в колонках с реальным кодом на orto и плюсами/минусами. Где вкус очевиден из философии (ортогональность, явность, законы-природы, простой компилятор) — я подсвечиваю склонение. Где реально открыто — оставляю без подсветки и формулирую вопрос.</p>
+  <p>Под каждым вопросом — блок <b>«Решение Francois»</b>. Заполни его (хоть одним словом: «вариант B», «отложить», «обсудить»), верни файл — и я продолжу: либо строю, либо запускаю агентов.</p>
+  <p style="color:var(--ink)"><b>Порядок:</b> user-facing эргономика (#1, #3–#6), затем архитектура конкурентности (#8–#9). Вопросы по старой модели регионов (#0 growable_region, #2 ambient-регион, #7 stack_region, #10 type-level alignment) удалены — сняты канонической моделью пинг-понг <code>mmap</code>-арен с эвакуацией (см. <code>vision/VISION.md</code>).</p>
+  <div class="legend">
+    <span><i class="dot rec"></i> склоняюсь к варианту (вкус ясен)</span>
+    <span><i class="dot open"></i> реально открыто — нужен твой звонок</span>
+  </div>
+</header>
+
+<nav class="toc">
+  <h3>Содержание</h3>
+  <ol>
+    <li><a href="#q1"><code>?</code> для Result/Option</a></li>
+    <li><a href="#q3"><code>inout</code>-параметры</a></li>
+    <li><a href="#q4">Generic Option/Result над <code>managed</code></a></li>
+    <li><a href="#q5">Форматирование строк <code>format</code></a></li>
+    <li><a href="#q6">Nested patterns в match</a></li>
+    <li><a href="#q8">Кросс-ядерная конкурентность</a></li>
+    <li><a href="#q9">Threading (один хост)</a></li>
+  </ol>
+</nav>
+
+<!-- ============================ Q1 ============================ -->
+<section class="q" id="q1">
+  <div class="qhead">
+    <span class="qnum">#1</span>
+    <h2><code>?</code> для Result/Option — проброс ошибки</h2>
+    <span class="badge lean">вкусовой, лёгкое склонение</span>
+  </div>
+  <p class="prim"><b>Примитив:</b> пробросить «плохую» ветку finite-outcome значения вверх без ручного <code>match</code>, ранним возвратом.</p>
+  <p class="ctx">Напряжение с законом явности (#2): ранний возврат частично скрыт. Но он <b>виден в точке <code>?</code></b> — это не ambient catch. Работает только если охватывающая функция возвращает совместимый <code>Result</code>/<code>Option</code>; типы это форсят. Go намеренно не имеет <code>?</code> (пишут <code>if err != nil</code>) — это многословно; <code>?</code> — это Messi-слой поверх явной модели.</p>
+
+  <div class="variants">
+    <div class="variant">
+      <div class="vh"><span class="vname">A. Без <code>?</code> — явный match (как сейчас)</span><span class="vtag now">сейчас</span></div>
+<pre>fn load() -&gt; Result[Config] {
+    let raw = match read_file() {
+        Ok(b)  =&gt; b,
+        Err(e) =&gt; { return Err(e); }
+    };
+    let cfg = match parse(&amp;raw) {
+        Ok(c)  =&gt; c,
+        Err(e) =&gt; { return Err(e); }
+    };
+    Ok(cfg)
+}</pre>
+      <ul class="pc">
+        <li class="p">Полностью явно, ноль сахара, ноль вопросов.</li>
+        <li class="p">Каждый исход обработан на месте — taste §2 в чистом виде.</li>
+        <li class="c">Реальная повторяемость: один и тот же match-проброс копируется (taste §13 — повод абстрагировать).</li>
+        <li class="c">Длинные цепочки I/O тонут в церемонии — ровно «как Go, но больно».</li>
+      </ul>
+    </div>
+
+    <div class="variant rec">
+      <div class="vh"><span class="vname">B. Постфиксный <code>?</code></span><span class="vtag rec">склоняюсь</span></div>
+<pre>fn load() -&gt; Result[Config] {
+    let raw = read_file()?;   // Err -&gt; return Err(e)
+    let cfg = parse(&amp;raw)?;   // Ok(v) -&gt; v
+    Ok(cfg)
+}
+// `?` desugar строго в тот match из колонки A.
+// Виден в коде. Тип load обязан быть Result.</pre>
+      <ul class="pc">
+        <li class="p">Убирает ровно ту повторяемость, что в A — и ничего больше.</li>
+        <li class="p">Не ambient: <code>?</code> виден глазом, тип функции форсит совместимость.</li>
+        <li class="p">Чисто живёт с транзакционными аренами: ранний возврат откатывает скретч и эвакуирует <code>Err</code>.</li>
+        <li class="c">Маленькая «магия»: поток управления в точке <code>?</code> неявен на 1 шаг.</li>
+      </ul>
+    </div>
+
+    <div class="variant">
+      <div class="vh"><span class="vname">C. Префиксный <code>try</code>-блок</span></div>
+<pre>fn load() -&gt; Result[Config] {
+    try {
+        let raw = read_file();
+        let cfg = parse(&amp;raw);
+        Ok(cfg)
+    }
+    // любой Err внутри блока -&gt; ранний выход
+}</pre>
+      <ul class="pc">
+        <li class="p">Группирует «зону проброса» явным блоком.</li>
+        <li class="c">Сильнее скрывает: какие именно вызовы могут выйти — не видно построчно.</li>
+        <li class="c">Ближе к exception-семантике, которую мы отвергаем (ambient-ish).</li>
+        <li class="c">Новый управляющий конструкт vs точечный оператор.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="opinion">
+    <b>Моё склонение — B</b>, мягко. Аргумент: <code>?</code> не прячет исход (тип остаётся <code>Result</code>, исчерпывающность сохраняется на границе), он убирает <i>повтор проброса</i> — это taste §13, а не нарушение §2. Он виден в точке. Это honest Messi-слой: убери его — система не перестраивается. Но это вкусовой звонок про «сколько шага неявности мы терпим» — поэтому без жёсткой подсветки. Если скажешь «нет, явный match — якорь», принимаю A без спора.
+  </div>
+  <div class="decision"><strong>Решение Francois</strong><div class="answer"></div></div>
+</section>
+
+<!-- ============================ Q3 ============================ -->
+<section class="q" id="q3">
+  <div class="qhead">
+    <span class="qnum">#3</span>
+    <h2><code>inout</code>-параметры</h2>
+    <span class="badge lean">чистый сахар, низкий приоритет</span>
+  </div>
+  <p class="prim"><b>Примитив:</b> функция меняет значение вызывающего без алиасинга и без сырых указателей.</p>
+  <p class="ctx">Чистый desugar в «верни новое значение + перепривяжи». Никакого скрытого алиасинга. Для copyable-типов. С <code>managed</code> не дружит (copy-in копирует — запрещено), так что <code>inout</code> только для обычных значений.</p>
+
+  <div class="variants">
+    <div class="variant">
+      <div class="vh"><span class="vname">A. Возврат + перепривязка (как сейчас)</span><span class="vtag now">сейчас</span></div>
+<pre>fn bump(c: Counter) -&gt; Counter {
+    Counter { n: c.n + 1 }
+}
+let mut c = Counter { n: 0 };
+c := bump(c);     // явная перепривязка
+c := bump(c);</pre>
+      <ul class="pc">
+        <li class="p">Полностью явно: видно, что <code>c</code> пере-присвоен.</li>
+        <li class="p">Ноль новой семантики.</li>
+        <li class="c">Шум <code>x := f(x)</code> повторяется; для многополевых out — возврат кортежа.</li>
+      </ul>
+    </div>
+
+    <div class="variant">
+      <div class="vh"><span class="vname">B. <code>inout</code> (copy-in / copy-out)</span></div>
+<pre>fn bump(inout c: Counter) {
+    c.n := c.n + 1;
+}
+let mut c = Counter { n: 0 };
+bump(c);          // desugar: c := bump_ret(c)
+bump(c);          // ноль алиасинга, value-семантика</pre>
+      <ul class="pc">
+        <li class="p">Убирает <code>x := f(x)</code>-шум, особенно для out-параметров.</li>
+        <li class="p">Honest desugar — это та же модель, просто короче. Нет указателей/алиасинга.</li>
+        <li class="c">Маленькая неявность: мутация у вызывающего не видна как присваивание на call-site.</li>
+        <li class="c">Не работает с <code>managed</code> — следует из закона некопируемости, не спец-правило.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="opinion">
+    <b>Склоняюсь отложить, оставить A.</b> <code>inout</code> — приятный Messi-сахар, но чистый: его можно добавить в любой момент позже без перестройки, потому что это буквально desugar в то, что уже есть. Сейчас он не на крит-пути и не разблокирует ничего. Добавим, если протаскивание out-значений реально заболит в stdlib/HTTP. Не трачу на него решение сейчас, если ты не видишь иначе.
+  </div>
+  <div class="decision"><strong>Решение Francois</strong><div class="answer"></div></div>
+</section>
+
+<!-- ============================ Q4 ============================ -->
+<section class="q" id="q4">
+  <div class="qhead">
+    <span class="qnum">#4</span>
+    <h2>Generic Option/Result над <code>managed</code>-типами</h2>
+    <span class="badge lean">склонение: разрешить в суммах</span>
+  </div>
+  <p class="prim"><b>Примитив:</b> завернуть <code>managed</code>-ресурс (<code>Fd</code>, <code>Socket</code>) в <code>Option</code>/<code>Result</code>, не теряя обязательства завершения.</p>
+  <p class="ctx">Если <code>Option[Fd]</code> запрещён, фабрикам приходится возвращать сырой <code>int</code> и оборачивать вручную. В суммах единственная операция — <code>match</code>, который обязан разобрать значение и передать обязательство в ветки.</p>
+
+  <div class="variants">
+    <div class="variant">
+      <div class="vh"><span class="vname">A. Запрет (как сейчас)</span><span class="vtag now">сейчас</span></div>
+<pre>// Option[Fd] нельзя. Возвращаем сырьё:
+fn try_open(p: Str) -&gt; int {
+    open_raw(p)        // -1 при ошибке
+}
+let raw = try_open(path);
+let r = if raw &gt;= 0 {
+    use_fd(fd_wrap(raw))
+} else { handle_err() };</pre>
+      <ul class="pc">
+        <li class="p">Ноль работы в системе типов.</li>
+        <li class="c">Сырой <code>int</code> + ручной wrap — обходит владение ровно там, где оно нужно.</li>
+        <li class="c">«-1 как ошибка» — это lying-category (taste §6): <code>int</code> прикидывается и fd, и ошибкой.</li>
+      </ul>
+    </div>
+
+    <div class="variant rec">
+      <div class="vh"><span class="vname">B. <code>managed</code> в суммах (<code>Option</code>/<code>Result</code>/<code>enum</code>)</span><span class="vtag rec">склоняюсь</span></div>
+<pre>// закон: сумма с managed-вариантом сама становится managed;
+// единственный способ её употребить — match, который обязывает
+// завершить ресурс в ветке Some/Ok.
+fn try_open(p: Str) -&gt; Option[Fd] {
+    let raw = open_raw(p);
+    if raw &gt;= 0 { Some(fd_wrap(raw)) } else { None }
+}
+match try_open(path) {
+    Some(fd) =&gt; use_fd(fd),   // fd потреблён
+    None     =&gt; handle_err(),
+}</pre>
+      <ul class="pc">
+        <li class="p">Убирает lying-category «-1»: исход назван (<code>None</code>/<code>Some(Fd)</code>).</li>
+        <li class="p">Не требует классов типов и не открывает дженерик-контейнеры множества (<code>Vec[Fd]</code> по-прежнему запрещён).</li>
+        <li class="c">Нужно решить охват: только встроенные <code>Option</code>/<code>Result</code> или любой пользовательский <code>enum</code>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="opinion">
+    <b>Склоняюсь к B</b>: у суммы единственная операция — <code>match</code>, и компилятор знает все варианты насквозь, не заглядывая внутрь <code>T</code> в generic-коде. Контейнеры множества (<code>Vec</code>, <code>Map</code>) для <code>managed</code>-типов остаются запрещёнными — контейнер ресурсов пишется руками как отдельный <code>managed struct</code>.
+  </div>
+  <div class="decision"><strong>Решение Francois</strong><div class="answer"></div></div>
+</section>
+
+<!-- ============================ Q5 ============================ -->
+<section class="q" id="q5">
+  <div class="qhead">
+    <span class="qnum">#5</span>
+    <h2>Форматирование строк <code>format</code></h2>
+    <span class="badge lean">AK-47 сейчас / Messi потом</span>
+  </div>
+  <p class="prim"><b>Примитив:</b> собрать <code>Str</code> из шаблона и разнородных типизированных аргументов.</p>
+  <p class="ctx">Болит на практике (netlink/debug). Ловушка: «настоящий» runtime-variadic с разнородными типами требует диспатча «render по типу аргумента» — а это typeclass, который мы отвергаем. Поэтому развилка не «variadic да/нет», а «как рендерить разнородное без классов типов».</p>
+
+  <div class="variants">
+    <div class="variant">
+      <div class="vh"><span class="vname">A. Без format — concat-цепочки</span><span class="vtag now">сейчас</span></div>
+<pre>let msg = str::concat_all([
+    "x=",
+    str::from_int(x),
+    " y=",
+    str::from_int(y),
+]);</pre>
+      <ul class="pc">
+        <li class="p">Ноль новой машинерии.</li>
+        <li class="p">Каждое преобразование явно и типизировано.</li>
+        <li class="c">Многословно и шумно.</li>
+      </ul>
+    </div>
+
+    <div class="variant rec">
+      <div class="vh"><span class="vname">B. Builder-цепочка через конвейер (stdlib)</span><span class="vtag rec">сейчас</span></div>
+<pre>let msg = fmt::new()
+    |&gt; fmt::s("x=") |&gt; fmt::i(x)
+    |&gt; fmt::s(" y=") |&gt; fmt::i(y)
+    |&gt; fmt::done();
+// каждая функция типизирована: s(Str), i(int), f(float).</pre>
+      <ul class="pc">
+        <li class="p">AK-47: чистая stdlib, ноль изменений компилятора (закон «простой компилятор»).</li>
+        <li class="p">Полностью явно и total — нет lying-category.</li>
+        <li class="c">Чуть длиннее идеального <code>format(("x=", x, " y=", y))</code>.</li>
+      </ul>
+    </div>
+
+    <div class="variant">
+      <div class="vh"><span class="vname">C. Comptime-format над кортежем (как <code>println</code>)</span><span class="vtag lean" style="background:var(--open-bg);color:var(--open)">Messi, потом</span></div>
+<pre>// типы элементов кортежа известны на call-site ⇒
+// компилятор раскрывает как println, но в Str:
+let msg = format(("x=", x, " y=", y));</pre>
+      <ul class="pc">
+        <li class="p">Самый эргономичный, переиспользует уже существующий механизм <code>println</code>.</li>
+        <li class="p">Без runtime-variadic и без typeclass: чистый compile-time desugar по известным типам.</li>
+        <li class="c">Для пользовательских типов всё равно нужна явная render-функция — иначе скрытый класс типов.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="opinion">
+    <b>Склоняюсь: B сейчас, C — кандидат на потом.</b> Builder (B) даёт эргономику ценой нуля строк компилятора. Comptime-format над кортежем (C) красивее на вид и естественно ложится рядом с <code>println</code>.
+  </div>
+  <div class="decision"><strong>Решение Francois</strong><div class="answer"></div></div>
+</section>
+
+<!-- ============================ Q6 ============================ -->
+<section class="q" id="q6">
+  <div class="qhead">
+    <span class="qnum">#6</span>
+    <h2>Nested patterns в match</h2>
+    <span class="badge lean">guards уже есть → отложить</span>
+  </div>
+  <p class="prim"><b>Примитив:</b> сопоставлять вложенные конструкторы/литералы: <code>Some(0)</code>, <code>Node(0, Leaf)</code>.</p>
+  <p class="ctx">Сейчас <code>Some(x)</code> биндит <code>x</code>, но литерал на месте (<code>Some(0)</code>) не матчится. Guards в arm’ах <b>уже есть</b> и закрывают ~80%. Полный nested — «big refactor» emit’а. Это вопрос бюджета сложности компилятора, не философии.</p>
+
+  <div class="variants">
+    <div class="variant">
+      <div class="vh"><span class="vname">A. Только guards (как сейчас)</span><span class="vtag now">сейчас</span></div>
+<pre>match o {
+    Some(x) if x == 0 =&gt; zero_case(),
+    Some(x)           =&gt; nonzero(x),
+    None              =&gt; empty(),
+}</pre>
+      <ul class="pc">
+        <li class="p">Уже работает. Ноль работы.</li>
+        <li class="p">Покрывает большинство реальных кейсов.</li>
+        <li class="c">Чуть многословнее, чем <code>Some(0) =&gt;</code>; глубокая вложенность неудобна.</li>
+      </ul>
+    </div>
+
+    <div class="variant">
+      <div class="vh"><span class="vname">B. Литералы во вложении</span></div>
+<pre>match o {
+    Some(0) =&gt; zero_case(),
+    Some(x) =&gt; nonzero(x),
+    None    =&gt; empty(),
+}</pre>
+      <ul class="pc">
+        <li class="p">Чище для частого «совпасть с конкретным значением».</li>
+        <li class="c">Требует goto-based fallthrough в ADT-switch emit — заметная работа.</li>
+        <li class="c">Маржинальный выигрыш над guards, которые уже есть.</li>
+      </ul>
+    </div>
+
+    <div class="variant">
+      <div class="vh"><span class="vname">C. Полный nested</span></div>
+<pre>match t {
+    Node(0, Leaf) =&gt; ...,
+    Node(v, kids) =&gt; ...,
+    Leaf          =&gt; ...,
+}</pre>
+      <ul class="pc">
+        <li class="p">Самый выразительный, классический паттерн-матчинг.</li>
+        <li class="c">Самый дорогой по компилятору (рекурсивная декомпозиция + полнота).</li>
+        <li class="c">Против закона «простой компилятор» при текущем приоритете.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="opinion">
+    <b>Склоняюсь отложить (A).</b> Guards уже закрывают 80%, а B/C — это бюджет сложности компилятора, который сейчас лучше потратить на новую модель памяти и HTTP. Вернёмся, когда практика HTTP/stdlib покажет, что guards правда жмут.
+  </div>
+  <div class="decision"><strong>Решение Francois</strong><div class="answer"></div></div>
+</section>
+
+<!-- ============================ Q8 ============================ -->
+<section class="q" id="q8">
+  <div class="qhead">
+    <span class="qnum">#8</span>
+    <h2>Кросс-ядерная конкурентность</h2>
+    <span class="badge open">самое глубокое — не подсвечиваю</span>
+  </div>
+  <p class="prim"><b>Примитив:</b> исполнять на нескольких ядрах (thread-per-core), не нарушив модель «по-поточные пинг-понг <code>mmap</code>-арены, память не пересекает ядро».</p>
+  <p class="ctx">seastar-уровня. При thread-per-core арены по-ядерные (TLS) ⇒ локальные данные арены не пересекают ядро. Тут я <b>реально не подсвечиваю</b> — это открытый дизайн, где можно ошибиться, и его надо думать вместе. Ниже — четыре подвопроса, каждый с пространством решений.</p>
+
+  <div class="subq">
+    <h4>8a. Память между ядрами</h4>
+    <div class="variants">
+      <div class="variant">
+        <div class="vh"><span class="vname">i. Shared-nothing + копия</span></div>
+<pre>// данные на ядро B = глубокая копия,
+// отправленная по каналу. Арена ядра A
+// никогда не пересекает границу.</pre>
+        <ul class="pc">
+          <li class="p">Простейшая модель владения: ничего не шарится, ноль гонок.</li>
+          <li class="p">Идеально для мелких сообщений.</li>
+          <li class="c">Дорого для крупных данных (копия по объёму).</li>
+        </ul>
+      </div>
+      <div class="variant">
+        <div class="vh"><span class="vname">ii. Process-global shared-пул (<code>managed</code>) + free-back</span></div>
+<pre>// крупные буферы — в общем managed-пуле;
+// ядро B читает, по завершении шлёт
+// free-back-сообщение ядру-владельцу A.</pre>
+        <ul class="pc">
+          <li class="p">Без копий крупных данных.</li>
+          <li class="c">free-back-протокол = дополнительная сложность времени жизни через ядра.</li>
+        </ul>
+      </div>
+      <div class="variant">
+        <div class="vh"><span class="vname">iii. Seastar-шард: передача владения <code>managed</code>-буфера</span></div>
+<pre>// managed-буфер мигрирует на ядро B
+// (move владения), A больше не трогает.
+// нужен «Send»-вывод (см. 8d).</pre>
+        <ul class="pc">
+          <li class="p">Без копий, единая модель владения (move, как <code>managed</code>).</li>
+          <li class="c">Освобождать на чужом ядре нельзя — нужен free-back или возврат владения.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="subq">
+    <h4>8b. Распределение соединений</h4>
+    <div class="variants">
+      <div class="variant">
+        <div class="vh"><span class="vname">i. <code>SO_REUSEPORT</code>, accept на каждом ядре</span></div>
+<pre>// каждое ядро держит свой listen-сокет,
+// ядро &amp; соединение совпадают, данные
+// не пересекают границу.</pre>
+        <ul class="pc">
+          <li class="p">Соединение живёт целиком на одном ядре — нет пересечения границы.</li>
+          <li class="p">Линейно масштабируется, ядро шарит nothing.</li>
+          <li class="c">Балансировка на усмотрение ядра (хэш), возможен перекос.</li>
+        </ul>
+      </div>
+      <div class="variant">
+        <div class="vh"><span class="vname">ii. Один accept + handoff</span></div>
+<pre>// одно ядро принимает, раздаёт fd
+// другим ядрам -&gt; снова пересечение
+// границы (fd + начальное состояние).</pre>
+        <ul class="pc">
+          <li class="p">Точная балансировка нагрузки.</li>
+          <li class="c">Handoff = пересечение границы на каждое соединение (ровно то, чего избегаем).</li>
+          <li class="c">Accept-ядро — потенциальное горлышко.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="subq">
+    <h4>8c. Каналы и backpressure</h4>
+    <div class="variants">
+      <div class="variant">
+        <div class="vh"><span class="vname">i. SPSC на пару ядер</span></div>
+<pre>// по одному lock-free кольцу на
+// направление пары ядер. N*(N-1) колец.</pre>
+        <ul class="pc">
+          <li class="p">Простейший lock-free, максимально быстрый.</li>
+          <li class="c">N² колец при росте числа ядер.</li>
+        </ul>
+      </div>
+      <div class="variant">
+        <div class="vh"><span class="vname">ii. MPSC на ядро-приёмник</span></div>
+<pre>// одно кольцо на ядро-приёмник,
+// много отправителей.</pre>
+        <ul class="pc">
+          <li class="p">N колец вместо N², проще топология.</li>
+          <li class="c">Contention на стороне отправителей.</li>
+        </ul>
+      </div>
+      <div class="variant">
+        <div class="vh"><span class="vname">backpressure / select</span></div>
+<pre>// общий вопрос для обоих: что когда
+// кольцо полно (блок/дроп/await),
+// и нужен ли select по нескольким.</pre>
+        <ul class="pc">
+          <li class="p">Нужно решить семантику «полно»: await на месте ложится на async-модель.</li>
+          <li class="c"><code>select</code> по нескольким источникам — отдельная конструкция.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="subq">
+    <h4>8d. «Send»-ность — что можно пересылать через ядро</h4>
+    <div class="variants">
+      <div class="variant">
+        <div class="vh"><span class="vname">i. Структурный вывод (без аннотаций)</span></div>
+<pre>// тип «Send», если внутри нет ссылок
+// второго класса (&amp;T) и локальных ресурсов ядра.
+// Выводится из структуры, не объявляется.</pre>
+        <ul class="pc">
+          <li class="p">Ноль аннотаций — ложится на «без классов типов», выводится сам.</li>
+          <li class="p">В духе orto: свойство — тень структуры, не объявление способности.</li>
+          <li class="c">Точное правило — открыто (что именно делает тип не-Send: ссылки <code>&amp;T</code>? сырые указатели? <code>managed</code>-ресурсы конкретного ядра?).</li>
+        </ul>
+      </div>
+      <div class="variant">
+        <div class="vh"><span class="vname">ii. Явный маркер (как Rust Send)</span></div>
+<pre>// тип объявляет Send-способность.</pre>
+        <ul class="pc">
+          <li class="p">Явно и предсказуемо.</li>
+          <li class="c">Пахнет классом типов / способностью — против вашей доктрины (вид, не способность).</li>
+          <li class="c">Ручная аннотация там, где структура и так всё знает.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="opinion open">
+    Не подсвечиваю — это <b>тот самый</b> глубокий узел, где надо думать вместе и можно ошибиться. Что я <b>вижу</b> как тяготение (но не утверждаю): 8a-iii + 8b-i + 8d-i образуют связную геометрию — «соединение целиком на одном ядре (shared-nothing), владение мигрирует move’ом только когда надо, Send выводится структурно как тень линейности». Это переиспользует уже имеющуюся линейность вместо новой оси. Но: per-core аллокатор + free-back (8a) — реально нерешённая часть, и она тащит за собой 8c. <b>Это единственный вопрос, который я бы предложил не закрывать на бумаге сейчас, а вынести в отдельную глубокую сессию</b> — он не на крит-пути к первому числу (одноядерный HTTP его не требует) и заслуживает того же уровня разбора, что и память/линейность. Твой звонок: думаем сейчас или паркуем до после первого бенча.
+  </div>
+  <div class="decision"><strong>Решение Francois</strong><div class="answer"></div></div>
+</section>
+
+<!-- ============================ Q9 ============================ -->
+<section class="q" id="q9">
+  <div class="qhead">
+    <span class="qnum">#9</span>
+    <h2>Threading (один хост, до кросс-ядра)</h2>
+    <span class="badge lean">выразимо как есть → stdlib</span>
+  </div>
+  <p class="prim"><b>Примитив:</b> ОС-потоки + каналы как <code>managed</code>-типы + атомики через extern.</p>
+  <p class="ctx">Уже выразимо существующей моделью <code>managed</code> — не требует новой концепции, только работа в stdlib + extern-обёртки. Вопрос здесь почти исполнительский (форма API), не дизайнерский. Привожу для полноты и чтобы зафиксировать, что новой оси языка не нужно.</p>
+
+  <div class="variants">
+    <div class="variant rec">
+      <div class="vh"><span class="vname">A. Чистая stdlib на <code>managed</code>-типах</span><span class="vtag rec">склоняюсь</span></div>
+<pre>managed struct Thread {
+    id: int
+    join(t) -&gt; int { pthread_join(t.id) }
+}
+
+managed struct Sender   { ... }
+managed struct Receiver { ... }
+// atomics: extern fn atomic_add(...) -&gt; int
+// барьеры памяти — из C.
+let t = spawn_thread(fn() -&gt; int { work() });
+defer join(t);</pre>
+      <ul class="pc">
+        <li class="p">Ноль новой семантики языка — <code>managed</code> + extern, как <code>Ring</code>/<code>Socket</code>.</li>
+        <li class="p">Обязательный <code>join</code> гарантирован компилятором.</li>
+        <li class="c">Большая stdlib-работа (channels, atomics-обёртки).</li>
+        <li class="c">Пересекается с кросс-ядром (#8): не строить так, чтобы потом конфликтовать с thread-per-core.</li>
+      </ul>
+    </div>
+
+    <div class="variant">
+      <div class="vh"><span class="vname">B. Расширить языковой <code>spawn</code> на ОС-потоки</span></div>
+<pre>// сейчас spawn = async-задачи на одном ядре.
+// Распространить на ОС-потоки на уровне языка.</pre>
+      <ul class="pc">
+        <li class="p">Единый синтаксис для async и потоков.</li>
+        <li class="c">Смешивает две разные модели (кооперативный task vs ОС-поток) под одним именем — lying-category (taste §6).</li>
+        <li class="c">Новая семантика языка там, где stdlib достаточно.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="opinion">
+    <b>Склоняюсь к A</b> — и это согласуется с записью в ROADMAP: «не требует новой концепции, большая работа в stdlib». Единственная оговорка: форму каналов стоит проектировать <b>с оглядкой на #8</b> (кросс-ядро), чтобы threading-API и cross-core-API не оказались двумя разными словами для одного. Низкий приоритет относительно крит-пути.
+  </div>
+  <div class="decision"><strong>Решение Francois</strong><div class="answer"></div></div>
+</section>
+
+<footer>
+  <p><b>Как пользоваться:</b> заполни блоки «Решение Francois» (хоть кратко). Где я подсветил склонение — можешь просто написать «ок» / «беру» / «нет, вариант X». Где <i>открыто</i> (#8, частично #4) — там нужен твой содержательный звонок или пометка «обсудить вживую».</p>
+</footer>
+
+</div>
+</body>
+</html>

@@ -28,8 +28,8 @@ parsing работает.
 - `unsafe.Pointer` для cast `[]byte` ↔ struct.
 - `sync.Mutex`, `atomic.AddUint32`, `runtime.LockOSThread`.
 
-**В orto сегодня:**
-- ✅ Syscalls: `extern fn` + `linear struct Socket {fd: int}` + `drop_Socket`.
+**В orto:**
+- ✅ Syscalls: `extern fn` + `managed struct Socket { fd: int }` с терминалом `close`.
 - ✅ Binary: explicit per-byte writes (`std::bin`).
 - ⚠️ Reinterpret cast — нет, мы копируем. Минорный perf hit.
 - ❌ Mutex/atomic — **no threading axis**.
@@ -67,22 +67,22 @@ IfAddrmsg { ... }` + хелперы из `std::bin`. См. `netlink_msg.orto` �
 
 | Фича | Orto подход |
 |---|---|
-| Сокет | `linear struct Socket {fd: int}` + `drop_Socket = close(fd)` — **строго лучше** чем Go's `Close()`-by-discipline (нельзя забыть fd). |
-| Сообщение | `Array[byte]` в per-request `Region` — точно "build, send, parse, throw away" lifecycle. |
+| Сокет | `managed struct Socket { fd: int }` с терминалом `close` — **строго лучше** чем Go's `Close()`-by-discipline (нельзя забыть fd). |
+| Сообщение | `Vec[byte]` в транзакционной арене функции — естественно "build, send, parse, throw away" без ручного `Region`. |
 | TLV serialization | `std::bin` write_u16/u32/_le/_be. По 6-8 строк на тип. |
 | Link kinds (Bridge, Bond, ...) | `enum Link { ... }` closed-world. Лучше чем Go interface. |
-| `net.IP` / `net.HardwareAddr` | Это just `Array[byte]`. Бесплатно. |
+| `net.IP` / `net.HardwareAddr` | `Vec[byte]` / `Str`. Бесплатно. |
 | Error coding | `enum Result[T, E]` через convention. |
 
 ---
 
 ## Что не хватает (stdlib, не compiler)
 
-1. **Hashmap** — `map[int]*SocketHandle` в Go. Без него — linear scan через `Array[(K, V)]`. Strikingly painful at scale.
+1. **Hashmap** — `map[int]*SocketHandle` в Go. Без него — linear scan.
 
-2. **Variadic format** — `fmt.Errorf("...%d", x)` много где. Сейчас `concat_all` с `int_to_bytes`. Работает но многословно.
+2. **Форматирование строк (`format`)** — `fmt.Errorf("...%d", x)` много где.
 
-3. **Generic Result/Option для linear types** — пока workaround: возвращать raw int + wrap manually (см. `sys.orto:fd_wrap`).
+3. **`Result`/`Option` для `managed`-типов** — чтобы фабрики возвращали `Result[Socket]` без сырых `int` + ручной обёртки.
 
 ---
 
@@ -99,36 +99,25 @@ IfAddrmsg { ... }` + хелперы из `std::bin`. См. `netlink_msg.orto` �
 ## Идеи для языка из netlink анализа
 
 **Нужны:**
-- Хешмап в stdlib.
-- Variadic format() или string interpolation.
-- Generic `Result[T, E]` (через linear container если T линеен).
+- Хешмап в stdlib (без параметра аллокатора и без `zero: T`).
+- Форматирование строк (`format`).
+- `Result[T, E]` с поддержкой `managed`-значений в сумме.
 
 **Возможно полезно:**
-- Bit-flags syntax `0b00000001` или хотя бы named bitwise ops (`|`, `&` для int).
+- Bit-flags syntax `0b00000001` и побитовые операции (`|`, `&` для `int`).
 - Hex literals `0x1234` для readable constants.
-- `union` тип для C interop (хотя сейчас через `*byte` + bin offset работает).
 
 **НЕ нужно:**
-- Сам `unsafe.Pointer` reinterpret — наш explicit-bytes подход чище.
+- Свободный `unsafe.Pointer` reinterpret — сырые указатели заперты внутри `managed` / FFI.
 - Reflection — антипаттерн для systems.
 - Open-world interface — закрытые sum types выиграют для kernel API.
-- Implicit allocator — Region передаётся явно, OK для netlink (per-request region).
 - GC — никогда.
 
 ---
 
 ## Threading discussion
 
-`linear struct Thread { id: int }` + `drop_Thread = pthread_join(...)`
-— natural. Spawn принимает function pointer (extern fn signature),
-не closure для v1. Это ограничивает но дает шаг вперёд.
-
-Channels между потоками — тоже linear handle с send/recv operations.
-Sender owns Sender, receiver owns Receiver. Один-к-одному. Запрещаем
-sharing на уровне типов.
-
-Это **expressible** через текущий linear types model, без atomic
-primitives на уровне языка (atomics через extern fn + memory barriers
-от C). Большая работа но не require новой концепции.
-
-Подходит как roadmap item когда понадобится.
+`managed struct Thread { id: int }` с терминалом `join` (`pthread_join`)
+— естественно. Каналы между потоками — `managed`-типы (`Sender`, `Receiver`)
+с передачей владения. Это выразимо через `managed` + `extern fn` (атомики из C)
+без новой концепции языка. Подходит как roadmap item когда понадобится.

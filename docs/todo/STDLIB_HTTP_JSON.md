@@ -26,7 +26,7 @@
 - Семантика языка перестаёт быть видимой. `http_get(url)` это чёрный
   ящик. Мы теряем способность рассуждать о памяти, ошибках, async-
   поведении из кода на orto.
-- Linear types не помогают, C игнорирует наши гарантии.
+- `managed`-типы не помогают, C игнорирует наши гарантии.
 - Дебаггер показывает C-стек.
 - Кросс-компиляция становится зависимой от target's C ecosystem.
 
@@ -38,8 +38,8 @@
 
 **Pro:**
 - Один язык от main до tcp socket. Программист читает один синтаксис.
-- Linear types и Region работают сквозь весь stack. HTTP-парсер
-  выделяет буферы в Region пользователя, никаких скрытых malloc.
+- `managed`-типы и пинг-понг арены работают сквозь весь стек. HTTP-парсер
+  выделяет буферы в транзакционной арене функции (никаких скрытых `malloc`, временный мусор сбрасывается за 1 такт).
 - Errors через `Result[T]` — единая модель.
 - Async-поведение видимое: `for conn in accept_stream()` это HTTP
   сервер, никакой магии под капотом.
@@ -120,21 +120,19 @@ Hybrid. Стандартная библиотека минимальная: `std
    одну зависимость, потом ещё одну — это путь Python.
 
 2. **Видимость семантики.** Один из главных принципов orto — нет
-   магии (`CLAUDE.md`: «когда мы добавляем поведение, оно должно
-   быть видимым в коде»). FFI-черные ящики противоречат этому. Если
-   программист читает наш HTTP клиент, он должен видеть:
+   магии (`PHILOSOPHY.md`: «когда мы добавляем поведение, оно должно
+   быть видимым в коде»). FFI-чёрные ящики противоречат этому. Если
+   программист читает наш HTTP клиент, он видит шаги напрямую:
    ```orto
-   let req = format_bytes(r, "GET / HTTP/1.1\r\n...");
-   await orto_async_send(fd, array_data(req), len(req));
-   let buf = array(r, 4096, to_byte(0));
-   let n = await orto_async_recv(fd, array_data(buf), 4096);
+   let req = format_request(&r);
+   await net::send(&conn, &req);
+   let resp = await net::recv(&conn, 4096);
    ```
    Это **прозрачно**. Через libcurl — непрозрачно.
 
-3. **Linear types работают сквозь.** Если HTTP-парсер написан на C,
-   он не понимает наш Region/Task. Все buffers будут heap-allocated
-   через malloc. Это разрушает модель: пользователь думает что
-   region-based, а под капотом GC-like behaviour.
+3. **Единая модель памяти и `managed`-типов.** Если HTTP-парсер написан на C,
+   он не участвует в наших пинг-понг аренах и `managed`-гарантиях, а тянет
+   свой `malloc`/`free`.
 
 4. **Размер кода управляем.** HTTP/1.1 parser — это ~500 LOC, JSON
    parser — ~300 LOC. Это окей. TLS — да, много, **но это и в Zig
@@ -167,27 +165,26 @@ Hybrid. Стандартная библиотека минимальная: `std
 ### Фаза N+1 — HTTP/1.1 client
 
 Полностью на orto. Структура:
-- `http::Request { method: Method, path: Array[byte], headers: Array[Header], body: Array[byte] }`
-- `http::Response { status: int, headers: Array[Header], body: Array[byte] }`
-- `http::format_request(r: Region, req: Request) -> Array[byte]` — сериализует в bytes.
-- `http::parse_response(r: Region, bytes: Array[byte]) -> Result[Response]` — парсит response state machine'ом.
-- `http::get(r: Region, host: Array[byte], port: int, path: Array[byte]) -> Result[Response]` — high-level wrapper: resolve + connect + send + recv + parse.
+- `http::Request { method: Method, path: Str, headers: Vec[Header], body: Vec[byte] }`
+- `http::Response { status: int, headers: Vec[Header], body: Vec[byte] }`
+- `http::format_request(req: &Request) -> Vec[byte]` — сериализует в байты.
+- `http::parse_response(bytes: &Vec[byte]) -> Result[Response]` — парсит response state machine'ом.
+- `http::get(host: Str, port: int, path: Str) -> Result[Response]` — high-level wrapper: resolve + connect + send + recv + parse.
 
-Use of Region для buffer ownership. Response.body это slice в region пользователя. Никакой скрытой памяти.
+Буферы живут в пинг-понг арене и эвакуируются при возврате. Никаких ручных параметров аллокатора и скрытого `malloc`.
 
 State machine HTTP parser — это где-то 300-500 LOC orto. Доступно.
 
 ### Фаза N+2 — HTTP/1.1 server
 
 ```orto
-fn handle(conn: int, req: Request) -> Response {
+fn handle(conn: &Conn, req: &Request) -> Response {
     Response { status: 200, headers: ..., body: ... }
 }
 
 fn main() -> int {
     let srv = net::listen_tcp(8080);
-    for conn in orto_accept_stream(srv) {
-        if conn < 0 { break }
+    for conn in net::accept_stream(&srv) {
         spawn http::serve(conn, handle);
     }
     0
@@ -200,10 +197,10 @@ response, шлёт.
 ### Фаза N+3 — JSON
 
 Полностью на orto:
-- `json::Value = enum { JNull, JBool(bool), JNum(float), JStr(Array[byte]), JArr(Array[JValue]), JObj(Array[(Array[byte], JValue)]) }`
+- `json::Value = enum { JNull, JBool(bool), JNum(float), JStr(Str), JArr(Vec[Value]), JObj(Vec[(Str, Value)]) }`
   — рекурсивный ADT.
-- `json::parse(r: Region, bytes: Array[byte]) -> Result[Value]` — state machine parser.
-- `json::format(r: Region, v: Value) -> Array[byte]` — обратное.
+- `json::parse(bytes: &Vec[byte]) -> Result[Value]` — state machine parser.
+- `json::format(v: &Value) -> Str` — обратное.
 
 JSON — ~300 LOC orto. Простая state machine.
 
@@ -234,11 +231,11 @@ rustls). Это слишком много чтобы писать на orto в V
 HTTP/JSON парсеры — это state machines. Не сильно требовательны к
 языку. Что им нужно сейчас и чего может не быть:
 
-- ✅ Array[byte] — есть.
-- ✅ Pattern matching на байтах — есть (literal patterns).
-- ✅ Recursive ADT (для JSON Value) — есть.
-- ✅ Region для buffer ownership — есть.
-- ✅ Result для error propagation — есть.
+- ✅ `Str` / `Vec[byte]` — владеющие буферы в арене.
+- ✅ Pattern matching на байтах — literal patterns.
+- ✅ Recursive ADT (для JSON Value).
+- ✅ Пинг-понг арены с эвакуацией (без ручного `Region`).
+- ✅ `Result` для error propagation.
 - ⚠️ Bignum / arbitrary precision int — нет. JSON numbers могут не
   помещаться в int64. Для V1 ограничимся int64 и flag overflow как
   Err.

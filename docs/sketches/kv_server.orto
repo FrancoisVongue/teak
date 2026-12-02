@@ -1,0 +1,83 @@
+// ЭСКИЗ в канонической модели памяти (пинг-понг mmap-арены, ссылки второго класса &T, managed).
+// KV-сервер по TCP: строки "SET k v", "GET k", "DEL k".
+
+use str::{trim, split, concat};
+use vec::{Vec};
+use net::{Conn, Listener};
+
+// Долгоживущее хранилище между запросами — явный managed-тип (сырая память заперта внутри него).
+managed struct Store {
+    // внутреннее хранилище на сырой памяти
+    close(s) -> int { /* освободить буферы */ 0 }
+}
+
+enum Cmd {
+    Get(Str),
+    Set(Str, Str),
+    Del(Str),
+    Bad(Str),
+}
+
+// Никакого Region в сигнатуре: временные данные сбрасываются при return,
+// результат Cmd (вместе со строками) плотно эвакуируется в арену вызывающего.
+fn parse(line: Str) -> Cmd {
+    let w = split(trim(line), 32);
+    let n = len(&w);
+    if n == 0 { return Bad("empty") }
+    match w[0] {
+        "GET" => if n == 2 { Get(w[1]) } else { Bad("usage: GET key") },
+        "SET" => if n == 3 { Set(w[1], w[2]) } else { Bad("usage: SET key value") },
+        "DEL" => if n == 2 { Del(w[1]) } else { Bad("usage: DEL key") },
+        _     => Bad("unknown command"),
+    }
+}
+
+fn exec(db: &Store, cmd: Cmd) -> Str {
+    match cmd {
+        Get(k) => match store::get(db, k) {
+            Some(v) => concat(v, "\n"),
+            None    => "(nil)\n",
+        },
+        Set(k, v) => {
+            store::set(db, k, v);
+            "OK\n"
+        },
+        Del(k) => {
+            store::del(db, k);
+            "OK\n"
+        },
+        Bad(msg) => concat(concat("ERR ", msg), "\n"),
+    }
+}
+
+fn serve(c: Conn, db: Store) -> int {
+    defer net::hangup(c);
+
+    while true {
+        // На каждой итерации временная память запроса откатывается за 1 такт.
+        scratch {
+            let line = match await net::recv_line(&c, 4096) {
+                Ok(s)  => s,
+                Err(_) => { return 0 }
+            };
+            if len(&line) == 0 { return 0 }
+
+            let reply = exec(&db, parse(line));
+            let _ = await net::send(&c, &reply);
+        }
+    }
+    0
+}
+
+fn main() -> int {
+    let db = store::open();
+    defer store::close(db);
+
+    let srv = net::listen_tcp(8080);
+    defer net::close_listener(srv);
+
+    for c in net::accept_stream(&srv) {
+        spawn serve(c, db);    // &T в spawn не передаются: Store — managed-хэндл, уходит в задачу по значению
+    }
+    0
+}
